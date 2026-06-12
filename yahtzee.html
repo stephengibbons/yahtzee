@@ -817,6 +817,8 @@
           players: selected,
           scores,
           status: 'active',
+          createdBy: myName,
+          submitted: {},
         });
         await updateDoc(doc(db, 'rooms', roomCode), { activeGameId: gRef.id });
         toast('Game started!');
@@ -839,12 +841,53 @@
       return { upper, bonus, lower, yahtzeeBonuses, grand: upper + bonus + lower + yahtzeeBonuses };
     }
 
-    function isGameComplete(game) {
-      if (!game) return false;
-      return game.players.every(p => {
-        const s = game.scores[p] || {};
-        return ALL_CATS.every(c => s[c.key] !== null && s[c.key] !== undefined);
+    function isMyScoreComplete(game) {
+      if (!game || !game.players.includes(myName)) return false;
+      const s = game.scores[myName] || {};
+      return ALL_CATS.every(c => s[c.key] !== null && s[c.key] !== undefined);
+    }
+
+    function buildMyScorecard(game, editable) {
+      const myScores = game.scores[myName] || {};
+      const { upper, bonus, grand } = calcScores(myScores);
+      const count = myScores.yahtzeeBonuses || 0;
+
+      let html = `<div class="scorecard"><table>
+        <thead><tr><th>Category</th><th>Your Score</th></tr></thead><tbody>`;
+
+      html += `<tr class="section-header"><td colspan="2">Upper Section</td></tr>`;
+      UPPER_CATS.forEach(cat => {
+        const val = myScores[cat.key];
+        html += `<tr><td>${cat.label}<br><small style="color:#9e9e9e">${cat.hint}</small></td>
+          <td>${inputCell(cat, val, editable)}</td></tr>`;
       });
+      const upperProgress = upper < 63
+        ? ` <small style="color:${upper >= 50 ? '#2e7d32' : '#e53935'}">(${upper}/63)</small>` : '';
+      html += `<tr class="total-row"><td><b>Upper Total</b></td><td><b>${upper}</b>${upperProgress}</td></tr>`;
+      html += `<tr class="bonus-row"><td>Bonus (+35 if ≥63)</td><td>${bonus ? '<b style="color:#6a1b9a">+35</b>' : '—'}</td></tr>`;
+
+      html += `<tr class="section-header"><td colspan="2">Lower Section</td></tr>`;
+      LOWER_CATS.forEach(cat => {
+        const val = myScores[cat.key];
+        html += `<tr><td>${cat.label}<br><small style="color:#9e9e9e">${cat.hint}</small></td>
+          <td>${inputCell(cat, val, editable)}</td></tr>`;
+      });
+
+      html += `<tr><td>Bonus Yahtzees<br><small style="color:#9e9e9e">×100 each</small></td><td>`;
+      if (editable) {
+        html += `<div style="display:flex;align-items:center;gap:6px;justify-content:center">
+          <button onclick="window._ybonus(-1)" style="border:none;background:#fce4ec;color:#c62828;border-radius:4px;padding:2px 8px;font-size:1.1rem;cursor:pointer">−</button>
+          <span>${count}</span>
+          <button onclick="window._ybonus(1)" style="border:none;background:#e8f5e9;color:#2e7d32;border-radius:4px;padding:2px 8px;font-size:1.1rem;cursor:pointer">+</button>
+        </div>`;
+      } else {
+        html += count > 0 ? `<b>${count} × 100</b>` : '—';
+      }
+      html += `</td></tr>`;
+
+      html += `<tr class="grand-total"><td>GRAND TOTAL</td><td><b>${grand}</b></td></tr>`;
+      html += `</tbody></table></div>`;
+      return html;
     }
 
     function renderGame() {
@@ -857,144 +900,135 @@
 
       const players = game.players || [];
       const myInGame = players.includes(myName);
-      const complete = isGameComplete(game);
+      const isHost = game.createdBy === myName;
+      const submitted = game.submitted || {};
+      const mySubmitted = !!submitted[myName];
+      const allSubmitted = players.every(p => submitted[p]);
+      const myComplete = isMyScoreComplete(game);
 
-      // Build table headers
-      let html = `<div class="scorecard"><table>
-    <thead><tr>
-      <th>Category</th>
-      ${players.map(p => `<th>${p}${p === myName ? '<br><small>(you)</small>' : ''}</th>`).join('')}
-    </tr></thead><tbody>`;
+      let html = '';
 
-      // Upper section
-      html += `<tr class="section-header"><td colspan="${players.length + 1}">Upper Section</td></tr>`;
-      UPPER_CATS.forEach(cat => {
-        html += `<tr><td>${cat.label}<br><small style="color:#9e9e9e">${cat.hint}</small></td>`;
-        players.forEach(p => {
-          const val = game.scores[p]?.[cat.key];
-          html += `<td>${inputCell(p, cat, val, myInGame && !complete)}</td>`;
+      // My scorecard (editable only if I'm in the game and haven't submitted)
+      if (myInGame) {
+        html += buildMyScorecard(game, !mySubmitted);
+      }
+
+      // Other players summary
+      const others = players.filter(p => p !== myName);
+      if (others.length > 0) {
+        html += `<div class="card"><h2>Other Players</h2>`;
+        others.forEach(p => {
+          const { grand } = calcScores(game.scores[p]);
+          const theirDone = !!submitted[p];
+          html += `<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--border)">
+            <span style="font-weight:600">${p}</span>
+            <span>${theirDone
+              ? `<b>${grand}</b> <span style="color:#2e7d32;font-size:.8rem">✓ submitted</span>`
+              : `<span style="color:#9e9e9e;font-size:.85rem">in progress…</span>`
+            }</span>
+          </div>`;
         });
-        html += '</tr>';
-      });
+        html += `</div>`;
+      }
 
-      // Upper totals
-      html += `<tr class="total-row"><td><b>Upper Total</b></td>`;
-      players.forEach(p => {
-        const { upper } = calcScores(game.scores[p]);
-        const progress = upper < 63 ? ` <small style="color:${upper >= 50 ? '#2e7d32' : '#e53935'}">(${upper}/63)</small>` : '';
-        html += `<td><b>${upper}</b>${progress}</td>`;
-      });
-      html += '</tr>';
-
-      html += `<tr class="bonus-row"><td>Bonus (+35 if ≥63)</td>`;
-      players.forEach(p => {
-        const { upper, bonus } = calcScores(game.scores[p]);
-        html += `<td>${bonus ? '<b style="color:#6a1b9a">+35</b>' : upper >= 63 ? '+35' : '—'}</td>`;
-      });
-      html += '</tr>';
-
-      // Lower section
-      html += `<tr class="section-header"><td colspan="${players.length + 1}">Lower Section</td></tr>`;
-      LOWER_CATS.forEach(cat => {
-        html += `<tr><td>${cat.label}<br><small style="color:#9e9e9e">${cat.hint}</small></td>`;
-        players.forEach(p => {
-          const val = game.scores[p]?.[cat.key];
-          html += `<td>${inputCell(p, cat, val, myInGame && !complete)}</td>`;
-        });
-        html += '</tr>';
-      });
-
-      // Yahtzee bonus row
-      html += `<tr><td>Bonus Yahtzees<br><small style="color:#9e9e9e">×100 each</small></td>`;
-      players.forEach(p => {
-        const count = game.scores[p]?.yahtzeeBonuses || 0;
-        if (p === myName && myInGame && !complete) {
-          html += `<td>
-        <div style="display:flex;align-items:center;gap:4px;justify-content:center">
-          <button onclick="window._ybonus('${p}',-1)" style="border:none;background:#fce4ec;color:#c62828;border-radius:4px;padding:2px 7px;font-size:1rem;cursor:pointer">−</button>
-          <span>${count}</span>
-          <button onclick="window._ybonus('${p}',1)" style="border:none;background:#e8f5e9;color:#2e7d32;border-radius:4px;padding:2px 7px;font-size:1rem;cursor:pointer">+</button>
-        </div>
-      </td>`;
+      // Action buttons
+      if (myInGame && !mySubmitted) {
+        if (myComplete) {
+          html += `<button class="btn btn-primary" style="margin-top:4px" onclick="window._submitScore()">✅ Submit My Score</button>`;
         } else {
-          html += `<td>${count > 0 ? `<b>${count} × 100</b>` : '—'}</td>`;
+          const filled = ALL_CATS.filter(c => {
+            const v = game.scores[myName]?.[c.key];
+            return v !== null && v !== undefined;
+          }).length;
+          html += `<div style="text-align:center;color:#757575;font-size:.85rem;margin-top:8px">${filled}/${ALL_CATS.length} categories filled</div>`;
         }
-      });
-      html += '</tr>';
+      } else if (myInGame && mySubmitted && !allSubmitted) {
+        html += `<div class="card" style="text-align:center;color:#2e7d32;margin-top:4px">✓ Score submitted! Waiting for others…</div>`;
+      }
 
-      // Grand totals
-      html += `<tr class="grand-total"><td>GRAND TOTAL</td>`;
-      players.forEach(p => {
-        const { grand } = calcScores(game.scores[p]);
-        html += `<td><b>${grand}</b></td>`;
-      });
-      html += '</tr>';
+      if (allSubmitted && isHost) {
+        html += `<button class="btn btn-primary" style="margin-top:10px" onclick="window._endGame()">🏆 End Game & See Results</button>`;
+      } else if (allSubmitted && !isHost) {
+        html += `<div class="card" style="text-align:center;color:#2e7d32;margin-top:4px">All scores in — waiting for the host to end the game.</div>`;
+      }
 
-      html += '</tbody></table></div>';
-
-      // End game button
-      if (complete) {
-        html += `<div class="mt"><button class="btn btn-primary" onclick="window._endGame()">🏆 End Game & See Results</button></div>`;
-      } else {
-        const filled = players.flatMap(p =>
-          ALL_CATS.map(c => game.scores[p]?.[c.key])
-        ).filter(v => v !== null && v !== undefined).length;
-        const total = players.length * ALL_CATS.length;
-        html += `<div class="mt" style="text-align:center;color:#757575;font-size:.85rem">
-      ${filled}/${total} categories filled
-    </div>`;
+      if (isHost) {
+        html += `<button class="btn btn-danger" style="margin-top:10px;background:#ffebee;color:#c62828;border:1.5px solid #ef9a9a" onclick="window._abandonGame()">✕ End Game Without Saving</button>`;
       }
 
       document.getElementById('view-game').innerHTML = html;
 
-      // Wire up score inputs
-      document.querySelectorAll('.score-input[data-editable="true"]').forEach(input => {
-        input.addEventListener('change', async (e) => {
-          const cat = e.target.dataset.cat;
-          const player = e.target.dataset.player;
-          let val = parseInt(e.target.value, 10);
-
-          const catDef = ALL_CATS.find(c => c.key === cat);
-          if (catDef.fixed !== undefined) {
-            if (val !== 0 && val !== catDef.fixed) {
-              toast(`${catDef.label} must be ${catDef.fixed} or 0`);
+      // Wire up score inputs (only when editable)
+      if (myInGame && !mySubmitted) {
+        document.querySelectorAll('.score-input[data-editable="true"]').forEach(input => {
+          input.addEventListener('change', async (e) => {
+            const cat = e.target.dataset.cat;
+            let val = parseInt(e.target.value, 10);
+            const catDef = ALL_CATS.find(c => c.key === cat);
+            if (catDef.fixed !== undefined) {
+              if (val !== 0 && val !== catDef.fixed) {
+                toast(`${catDef.label} must be ${catDef.fixed} or 0`);
+                e.target.value = '';
+                return;
+              }
+            } else if (isNaN(val) || val < 0 || val > catDef.max) {
+              if (!isNaN(val)) toast(`Max for ${catDef.label} is ${catDef.max}`);
               e.target.value = '';
               return;
             }
-          } else if (isNaN(val) || val < 0 || val > catDef.max) {
-            if (!isNaN(val)) toast(`Max for ${catDef.label} is ${catDef.max}`);
-            e.target.value = '';
-            return;
-          }
-
-          if (isNaN(val)) val = null;
-          try {
-            await updateDoc(doc(db, 'rooms', roomCode, 'games', currentGameId), {
-              [`scores.${player}.${cat}`]: val
-            });
-          } catch (err) { toast('Save error: ' + err.message); }
+            if (isNaN(val)) val = null;
+            try {
+              await updateDoc(doc(db, 'rooms', roomCode, 'games', currentGameId), {
+                [`scores.${myName}.${cat}`]: val
+              });
+            } catch (err) { toast('Save error: ' + err.message); }
+          });
         });
-      });
+      }
     }
 
-    function inputCell(player, cat, val, editable) {
-      if (editable && player === myName) {
+    function inputCell(cat, val, editable) {
+      if (editable) {
         const displayVal = val !== null && val !== undefined ? val : '';
         const placeholder = cat.fixed !== undefined ? cat.fixed : '';
-        return `<input class="score-input" data-editable="true" data-cat="${cat.key}" data-player="${player}"
-      type="number" min="0" max="${cat.max || cat.fixed || 50}" value="${displayVal}" placeholder="${placeholder}" inputmode="numeric">`;
+        return `<input class="score-input" data-editable="true" data-cat="${cat.key}"
+          type="number" min="0" max="${cat.max || cat.fixed || 50}" value="${displayVal}"
+          placeholder="${placeholder}" inputmode="numeric">`;
       }
       if (val !== null && val !== undefined) return `<span>${val}</span>`;
       return `<span class="score-zero">—</span>`;
     }
 
-    window._ybonus = async (player, delta) => {
-      const current = currentGame?.scores?.[player]?.yahtzeeBonuses || 0;
+    window._ybonus = async (delta) => {
+      const current = currentGame?.scores?.[myName]?.yahtzeeBonuses || 0;
       const next = Math.max(0, current + delta);
       try {
         await updateDoc(doc(db, 'rooms', roomCode, 'games', currentGameId), {
-          [`scores.${player}.yahtzeeBonuses`]: next
+          [`scores.${myName}.yahtzeeBonuses`]: next
         });
+      } catch (e) { toast('Error: ' + e.message); }
+    };
+
+    window._submitScore = async () => {
+      if (!isMyScoreComplete(currentGame)) return toast('Fill in all categories first');
+      if (!confirm('Submit your score? You won\'t be able to change it after this.')) return;
+      try {
+        await updateDoc(doc(db, 'rooms', roomCode, 'games', currentGameId), {
+          [`submitted.${myName}`]: true
+        });
+        toast('Score submitted!');
+      } catch (e) { toast('Error: ' + e.message); }
+    };
+
+    window._abandonGame = async () => {
+      if (!confirm('End the game without saving scores? This won\'t count toward the leaderboard.')) return;
+      try {
+        await updateDoc(doc(db, 'rooms', roomCode, 'games', currentGameId), {
+          status: 'abandoned',
+          endedAt: serverTimestamp(),
+        });
+        await updateDoc(doc(db, 'rooms', roomCode), { activeGameId: null });
+        toast('Game ended.');
       } catch (e) { toast('Error: ' + e.message); }
     };
 
