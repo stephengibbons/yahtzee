@@ -782,8 +782,8 @@
 
       const list = document.getElementById('player-select-list');
       list.innerHTML = members.map((m, i) => `
-    <div class="player-select-item ${m === myName ? 'selected' : ''}" data-name="${m}">
-      <div class="check">${m === myName ? '✓' : ''}</div>
+    <div class="player-select-item selected" data-name="${m}">
+      <div class="check">✓</div>
       <span>${m}${m === myName ? ' (you)' : ''}</span>
     </div>
   `).join('');
