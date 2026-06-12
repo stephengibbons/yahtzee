@@ -589,7 +589,7 @@
     import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
     import {
       getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot,
-      collection, addDoc, serverTimestamp, arrayUnion, increment
+      collection, addDoc, serverTimestamp, arrayUnion, arrayRemove, increment
     } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
     const FIREBASE_CONFIG = {
@@ -1032,6 +1032,8 @@
       } catch (e) { toast('Error: ' + e.message); }
     };
 
+    window.renderGame = renderGame;
+
     window._endGame = async () => {
       if (!currentGame) return;
       const players = currentGame.players;
@@ -1120,8 +1122,12 @@
     }
 
     // ─── Leave room ───────────────────────────────────────────────────────────────
-    document.getElementById('leave-btn').addEventListener('click', () => {
+    document.getElementById('leave-btn').addEventListener('click', async () => {
       if (!confirm('Leave this room? You can rejoin anytime with the same code.')) return;
+      // Remove from Firestore members
+      try {
+        await updateDoc(doc(db, 'rooms', roomCode), { members: arrayRemove(myName) });
+      } catch (e) { /* best effort */ }
       if (roomUnsub) roomUnsub();
       if (gameUnsub) gameUnsub();
       roomCode = myName = null;
@@ -1251,6 +1257,7 @@
       document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
       document.getElementById('view-' + id)?.classList.add('active');
       document.getElementById('leave-btn').style.display = 'block';
+      if (id === 'game' && typeof renderGame === 'function') renderGame();
     }
   </script>
 
