@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Family Yahtzee</title>
+  <style>
+    :root {
+      --green: #2e7d32;
+      --green-light: #43a047;
+      --red: #c62828;
+      --gold: #f9a825;
+      --bg: #f5f5f5;
+      --card: #ffffff;
+      --text: #212121;
+      --muted: #757575;
+      --border: #e0e0e0;
+      --radius: 10px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--green);
+      color: white;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, .25);
+    }
+
+    header h1 {
+      font-size: 1.2rem;
+      font-weight: 700;
+    }
+
+    header .sub {
+      font-size: .75rem;
+      opacity: .85;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, .18);
+      border: none;
+      color: white;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: .8rem;
+      cursor: pointer;
+    }
+
+    /* ── Views ── */
+    .view {
+      display: none;
+      padding: 16px;
+      max-width: 480px;
+      margin: 0 auto;
+    }
+
+    .view.active {
+      display: block;
+    }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, .1);
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .card h2 {
+      font-size: 1rem;
+      margin-bottom: 12px;
+      color: var(--green);
+    }
+
+    /* ── Forms ── */
+    label {
+      display: block;
+      font-size: .85rem;
+      margin-bottom: 4px;
+      color: var(--muted);
+    }
+
+    input[type=text],
+    input[type=number] {
+      width: 100%;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 1rem;
+      outline: none;
+      transition: border-color .2s;
+      background: #fafafa;
+    }
+
+    input:focus {
+      border-color: var(--green);
+      background: white;
+    }
+
+    .row {
+      display: flex;
+      gap: 10px;
+    }
+
+    .row>* {
+      flex: 1;
+    }
+
+    /* ── Buttons ── */
+    .btn {
+      display: inline-block;
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      transition: opacity .15s;
+    }
+
+    .btn:active {
+      opacity: .8;
+    }
+
+    .btn-primary {
+      background: var(--green);
+      color: white;
+    }
+
+    .btn-secondary {
+      background: #e8f5e9;
+      color: var(--green);
+    }
+
+    .btn-danger {
+      background: var(--red);
+      color: white;
+    }
+
+    .btn-sm {
+      padding: 8px 14px;
+      font-size: .85rem;
+      width: auto;
+    }
+
+    .btn:disabled {
+      opacity: .45;
+      cursor: default;
+    }
+
+    /* ── Navigation tabs ── */
+    .nav-tabs {
+      display: flex;
+      background: white;
+      border-bottom: 2px solid var(--border);
+      position: sticky;
+      top: 54px;
+      z-index: 99;
+    }
+
+    .nav-tab {
+      flex: 1;
+      padding: 12px 6px;
+      text-align: center;
+      font-size: .82rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      margin-bottom: -2px;
+      transition: color .15s, border-color .15s;
+    }
+
+    .nav-tab.active {
+      color: var(--green);
+      border-bottom-color: var(--green);
+    }
+
+    /* ── Player chips ── */
+    .player-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .chip {
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: .85rem;
+      font-weight: 600;
+      background: #e8f5e9;
+      color: var(--green);
+    }
+
+    .chip.me {
+      background: var(--green);
+      color: white;
+    }
+
+    .chip.inactive {
+      background: #f5f5f5;
+      color: var(--muted);
+    }
+
+    /* ── Scorecard ── */
+    .scorecard {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .85rem;
+    }
+
+    th {
+      background: var(--green);
+      color: white;
+      padding: 8px 6px;
+      text-align: center;
+      position: sticky;
+      top: 0;
+      font-weight: 600;
+      font-size: .78rem;
+      white-space: nowrap;
+    }
+
+    th:first-child {
+      text-align: left;
+      background: #1b5e20;
+    }
+
+    td {
+      padding: 6px 4px;
+      border-bottom: 1px solid #f0f0f0;
+      text-align: center;
+    }
+
+    td:first-child {
+      text-align: left;
+      font-size: .82rem;
+      padding-left: 6px;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    tr.section-header td {
+      background: #e8f5e9;
+      font-weight: 700;
+      font-size: .78rem;
+      color: var(--green);
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+
+    tr.total-row td {
+      font-weight: 700;
+      background: #fff8e1;
+    }
+
+    tr.bonus-row td {
+      background: #f3e5f5;
+      font-style: italic;
+      font-size: .8rem;
+    }
+
+    tr.grand-total td {
+      background: var(--green);
+      color: white;
+      font-weight: 700;
+      font-size: .95rem;
+    }
+
+    .score-input {
+      width: 52px;
+      border: 1.5px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 4px;
+      text-align: center;
+      font-size: .9rem;
+      background: #fafafa;
+    }
+
+    .score-input:focus {
+      border-color: var(--green);
+      outline: none;
+      background: white;
+    }
+
+    .score-input:disabled {
+      background: transparent;
+      border-color: transparent;
+      color: var(--text);
+    }
+
+    .score-input.locked {
+      color: var(--muted);
+    }
+
+    .score-zero {
+      color: #bdbdbd;
+      font-size: .85rem;
+    }
+
+    /* ── Leaderboard ── */
+    .lb-row {
+      display: flex;
+      align-items: center;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+    }
+
+    .lb-row:last-child {
+      border-bottom: none;
+    }
+
+    .lb-rank {
+      font-size: 1.2rem;
+      font-weight: 700;
+      width: 28px;
+      color: var(--muted);
+    }
+
+    .lb-rank.gold {
+      color: #f9a825;
+    }
+
+    .lb-rank.silver {
+      color: #90a4ae;
+    }
+
+    .lb-rank.bronze {
+      color: #a1887f;
+    }
+
+    .lb-name {
+      flex: 1;
+      font-weight: 600;
+    }
+
+    .lb-stats {
+      text-align: right;
+    }
+
+    .lb-wins {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--green);
+    }
+
+    .lb-detail {
+      font-size: .75rem;
+      color: var(--muted);
+    }
+
+    /* ── History ── */
+    .history-item {
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .history-item:last-child {
+      border-bottom: none;
+    }
+
+    .history-date {
+      font-size: .75rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .history-winner {
+      font-weight: 700;
+      color: var(--green);
+      margin-bottom: 4px;
+    }
+
+    .history-scores {
+      font-size: .82rem;
+      color: var(--muted);
+    }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: #323232;
+      color: white;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: .9rem;
+      transition: transform .3s;
+      z-index: 999;
+      white-space: nowrap;
+    }
+
+    #toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ── Misc ── */
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 32px 0;
+      font-size: .9rem;
+    }
+
+    .mt {
+      margin-top: 12px;
+    }
+
+    .badge {
+      display: inline-block;
+      background: var(--gold);
+      color: #5d4037;
+      border-radius: 4px;
+      padding: 2px 7px;
+      font-size: .75rem;
+      font-weight: 700;
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 12px 0;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 18px;
+      height: 18px;
+      border: 3px solid rgba(255, 255, 255, .4);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .loading {
+      text-align: center;
+      padding: 40px;
+      color: var(--muted);
+    }
+
+    /* player selector checkboxes */
+    .player-select-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .player-select-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: border-color .15s, background .15s;
+    }
+
+    .player-select-item.selected {
+      border-color: var(--green);
+      background: #e8f5e9;
+    }
+
+    .player-select-item input {
+      display: none;
+    }
+
+    .player-select-item .check {
+      width: 20px;
+      height: 20px;
+      border: 2px solid var(--border);
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: .85rem;
+      color: white;
+      background: white;
+    }
+
+    .player-select-item.selected .check {
+      background: var(--green);
+      border-color: var(--green);
+    }
+
+    /* winner modal */
+    #winner-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, .55);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #winner-modal.show {
+      display: flex;
+    }
+
+    .winner-card {
+      background: white;
+      border-radius: 16px;
+      padding: 32px 24px;
+      text-align: center;
+      max-width: 320px;
+      width: 90%;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, .3);
+    }
+
+    .winner-trophy {
+      font-size: 4rem;
+      margin-bottom: 8px;
+    }
+
+    .winner-name {
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: var(--green);
+      margin-bottom: 6px;
+    }
+
+    .winner-score {
+      font-size: 1rem;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+
+    .winner-detail {
+      font-size: .85rem;
+      color: var(--muted);
+      margin-bottom: 20px;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ═══════════════════════════════════════════
+     FIREBASE CONFIG — replace with your values
+     ══════════════════════════════════════════= -->
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+    import {
+      getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot,
+      collection, addDoc, serverTimestamp, arrayUnion, increment
+    } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyBPCd8tQL83jKj-EuP436gG6zNhFqy4ysI",
+      authDomain: "family-yahtzee-2519d.firebaseapp.com",
+      projectId: "family-yahtzee-2519d",
+      storageBucket: "family-yahtzee-2519d.firebasestorage.app",
+      messagingSenderId: "463776247607",
+      appId: "1:463776247607:web:4a0ab1959da3b3365a74b2",
+    };
+
+    // ─── Yahtzee categories ───────────────────────────────────────────────────────
+    const UPPER_CATS = [
+      { key: 'ones', label: 'Ones', hint: 'Sum of 1s', max: 5 },
+      { key: 'twos', label: 'Twos', hint: 'Sum of 2s', max: 10 },
+      { key: 'threes', label: 'Threes', hint: 'Sum of 3s', max: 15 },
+      { key: 'fours', label: 'Fours', hint: 'Sum of 4s', max: 20 },
+      { key: 'fives', label: 'Fives', hint: 'Sum of 5s', max: 25 },
+      { key: 'sixes', label: 'Sixes', hint: 'Sum of 6s', max: 30 },
+    ];
+    const LOWER_CATS = [
+      { key: 'threeKind', label: '3 of a Kind', hint: 'Sum all dice', max: 30 },
+      { key: 'fourKind', label: '4 of a Kind', hint: 'Sum all dice', max: 30 },
+      { key: 'fullHouse', label: 'Full House', hint: '25 pts', fixed: 25 },
+      { key: 'smStraight', label: 'Sm. Straight', hint: '30 pts', fixed: 30 },
+      { key: 'lgStraight', label: 'Lg. Straight', hint: '40 pts', fixed: 40 },
+      { key: 'yahtzee', label: 'YAHTZEE!', hint: '50 pts', fixed: 50 },
+      { key: 'chance', label: 'Chance', hint: 'Sum all dice', max: 30 },
+    ];
+    const ALL_CATS = [...UPPER_CATS, ...LOWER_CATS];
+
+    // ─── State ────────────────────────────────────────────────────────────────────
+    let db, roomCode, myName;
+    let roomUnsub = null, gameUnsub = null;
+    let roomData = {};       // room document
+    let currentGame = null;  // current game document
+    let currentGameId = null;
+
+    // ─── Boot ─────────────────────────────────────────────────────────────────────
+    const saved = JSON.parse(localStorage.getItem('yahtzee_session') || '{}');
+    if (saved.roomCode && saved.myName) {
+      // Auto-rejoin
+      roomCode = saved.roomCode;
+      myName = saved.myName;
+      initFirebase().then(rejoin);
+    } else {
+      showView('join');
+    }
+
+    async function initFirebase() {
+      if (db) return;
+      const app = initializeApp(FIREBASE_CONFIG);
+      db = getFirestore(app);
+    }
+
+    // ─── Views ────────────────────────────────────────────────────────────────────
+    function showView(id) {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      const el = document.getElementById('view-' + id);
+      if (el) el.classList.add('active');
+      document.getElementById('main-nav').style.display =
+        ['lobby', 'game', 'leaderboard'].includes(id) ? 'flex' : 'none';
+      document.querySelector('header .sub').textContent =
+        roomCode ? `Room: ${roomCode}  •  ${myName}` : 'Family Yahtzee';
+    }
+
+    function showTab(id) {
+      document.querySelectorAll('.nav-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === id));
+      showView(id);
+    }
+
+    // ─── Join ─────────────────────────────────────────────────────────────────────
+    document.getElementById('join-btn').addEventListener('click', async () => {
+      const code = document.getElementById('room-input').value.trim().toUpperCase().replace(/\s+/g, '');
+      const name = document.getElementById('name-input').value.trim();
+      if (!code || !name) return toast('Enter a room code and your name');
+      if (code.length < 3) return toast('Room code must be at least 3 characters');
+
+      const btn = document.getElementById('join-btn');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span>Joining…';
+
+      try {
+        await initFirebase();
+        roomCode = code;
+        myName = name;
+
+        const roomRef = doc(db, 'rooms', roomCode);
+        const snap = await getDoc(roomRef);
+        if (!snap.exists()) {
+          await setDoc(roomRef, { createdAt: serverTimestamp(), members: [myName] });
+        } else {
+          const members = snap.data().members || [];
+          if (!members.includes(myName)) {
+            await updateDoc(roomRef, { members: arrayUnion(myName) });
+          }
+        }
+
+        localStorage.setItem('yahtzee_session', JSON.stringify({ roomCode, myName }));
+        subscribeRoom();
+        showTab('lobby');
+      } catch (e) {
+        console.error(e);
+        toast('Error: ' + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Join / Create Room';
+      }
+    });
+
+    async function rejoin() {
+      try {
+        await initFirebase();
+        const roomRef = doc(db, 'rooms', roomCode);
+        const snap = await getDoc(roomRef);
+        if (!snap.exists()) {
+          // Room gone — go back to join
+          localStorage.removeItem('yahtzee_session');
+          showView('join');
+          return;
+        }
+        const members = snap.data().members || [];
+        if (!members.includes(myName)) {
+          await updateDoc(roomRef, { members: arrayUnion(myName) });
+        }
+        subscribeRoom();
+        showTab('lobby');
+      } catch (e) {
+        localStorage.removeItem('yahtzee_session');
+        showView('join');
+      }
+    }
+
+    // ─── Room subscription ────────────────────────────────────────────────────────
+    function subscribeRoom() {
+      if (roomUnsub) roomUnsub();
+      roomUnsub = onSnapshot(doc(db, 'rooms', roomCode), snap => {
+        if (!snap.exists()) return;
+        roomData = snap.data();
+        renderLobby();
+        renderLeaderboard();
+
+        // Check for active game
+        const activeGameId = roomData.activeGameId;
+        if (activeGameId && activeGameId !== currentGameId) {
+          subscribeGame(activeGameId);
+        } else if (!activeGameId && currentGameId) {
+          // Game ended
+          if (gameUnsub) gameUnsub();
+          currentGame = null;
+          currentGameId = null;
+          renderLobby();
+        }
+      });
+    }
+
+    function subscribeGame(gameId) {
+      if (gameUnsub) gameUnsub();
+      currentGameId = gameId;
+      gameUnsub = onSnapshot(doc(db, 'rooms', roomCode, 'games', gameId), snap => {
+        if (!snap.exists()) return;
+        currentGame = snap.data();
+        renderGame();
+        // Auto-switch to game tab if a game is active
+        const activeTab = document.querySelector('.nav-tab.active');
+        if (!activeTab || activeTab.dataset.tab === 'lobby') {
+          showTab('game');
+        }
+      });
+    }
+
+    // ─── Lobby ────────────────────────────────────────────────────────────────────
+    function renderLobby() {
+      const members = (roomData.members || []);
+      const list = document.getElementById('member-list');
+      list.innerHTML = members.map(m =>
+        `<span class="chip ${m === myName ? 'me' : ''}">${m}</span>`
+      ).join('');
+
+      const hasActive = !!roomData.activeGameId;
+      document.getElementById('new-game-btn').style.display = hasActive ? 'none' : 'block';
+      document.getElementById('join-game-note').style.display = hasActive ? 'block' : 'none';
+      document.getElementById('join-game-note').textContent =
+        hasActive ? 'A game is in progress — tap Game to see the scorecard.' : '';
+    }
+
+    document.getElementById('new-game-btn').addEventListener('click', () => {
+      const members = roomData.members || [];
+      if (members.length < 1) return toast('No players in room');
+
+      const list = document.getElementById('player-select-list');
+      list.innerHTML = members.map((m, i) => `
+    <div class="player-select-item ${m === myName ? 'selected' : ''}" data-name="${m}">
+      <div class="check">${m === myName ? '✓' : ''}</div>
+      <span>${m}${m === myName ? ' (you)' : ''}</span>
+    </div>
+  `).join('');
+
+      list.querySelectorAll('.player-select-item').forEach(item => {
+        item.addEventListener('click', () => {
+          item.classList.toggle('selected');
+          item.querySelector('.check').textContent = item.classList.contains('selected') ? '✓' : '';
+        });
+      });
+
+      document.getElementById('player-select-modal').style.display = 'flex';
+    });
+
+    document.getElementById('start-game-btn').addEventListener('click', async () => {
+      const selected = [...document.querySelectorAll('.player-select-item.selected')].map(el => el.dataset.name);
+      if (selected.length < 1) return toast('Select at least 1 player');
+
+      document.getElementById('player-select-modal').style.display = 'none';
+
+      const scores = {};
+      selected.forEach(p => {
+        scores[p] = {};
+        ALL_CATS.forEach(c => scores[p][c.key] = null);
+        scores[p].yahtzeeBonuses = 0;
+      });
+
+      try {
+        const gRef = await addDoc(collection(db, 'rooms', roomCode, 'games'), {
+          startedAt: serverTimestamp(),
+          players: selected,
+          scores,
+          status: 'active',
+        });
+        await updateDoc(doc(db, 'rooms', roomCode), { activeGameId: gRef.id });
+        toast('Game started!');
+      } catch (e) {
+        toast('Error: ' + e.message);
+      }
+    });
+
+    document.getElementById('cancel-select-btn').addEventListener('click', () => {
+      document.getElementById('player-select-modal').style.display = 'none';
+    });
+
+    // ─── Game / Scorecard ─────────────────────────────────────────────────────────
+    function calcScores(playerScores) {
+      const s = playerScores || {};
+      const upper = UPPER_CATS.reduce((t, c) => t + (s[c.key] ?? 0), 0);
+      const bonus = upper >= 63 ? 35 : 0;
+      const lower = LOWER_CATS.reduce((t, c) => t + (s[c.key] ?? 0), 0);
+      const yahtzeeBonuses = (s.yahtzeeBonuses || 0) * 100;
+      return { upper, bonus, lower, yahtzeeBonuses, grand: upper + bonus + lower + yahtzeeBonuses };
+    }
+
+    function isGameComplete(game) {
+      if (!game) return false;
+      return game.players.every(p => {
+        const s = game.scores[p] || {};
+        return ALL_CATS.every(c => s[c.key] !== null && s[c.key] !== undefined);
+      });
+    }
+
+    function renderGame() {
+      const game = currentGame;
+      if (!game) {
+        document.getElementById('view-game').innerHTML =
+          '<div class="empty" style="padding:60px 0">No active game.<br>Go to Lobby to start one.</div>';
+        return;
+      }
+
+      const players = game.players || [];
+      const myInGame = players.includes(myName);
+      const complete = isGameComplete(game);
+
+      // Build table headers
+      let html = `<div class="scorecard"><table>
+    <thead><tr>
+      <th>Category</th>
+      ${players.map(p => `<th>${p}${p === myName ? '<br><small>(you)</small>' : ''}</th>`).join('')}
+    </tr></thead><tbody>`;
+
+      // Upper section
+      html += `<tr class="section-header"><td colspan="${players.length + 1}">Upper Section</td></tr>`;
+      UPPER_CATS.forEach(cat => {
+        html += `<tr><td>${cat.label}<br><small style="color:#9e9e9e">${cat.hint}</small></td>`;
+        players.forEach(p => {
+          const val = game.scores[p]?.[cat.key];
+          html += `<td>${inputCell(p, cat, val, myInGame && !complete)}</td>`;
+        });
+        html += '</tr>';
+      });
+
+      // Upper totals
+      html += `<tr class="total-row"><td><b>Upper Total</b></td>`;
+      players.forEach(p => {
+        const { upper } = calcScores(game.scores[p]);
+        const progress = upper < 63 ? ` <small style="color:${upper >= 50 ? '#2e7d32' : '#e53935'}">(${upper}/63)</small>` : '';
+        html += `<td><b>${upper}</b>${progress}</td>`;
+      });
+      html += '</tr>';
+
+      html += `<tr class="bonus-row"><td>Bonus (+35 if ≥63)</td>`;
+      players.forEach(p => {
+        const { upper, bonus } = calcScores(game.scores[p]);
+        html += `<td>${bonus ? '<b style="color:#6a1b9a">+35</b>' : upper >= 63 ? '+35' : '—'}</td>`;
+      });
+      html += '</tr>';
+
+      // Lower section
+      html += `<tr class="section-header"><td colspan="${players.length + 1}">Lower Section</td></tr>`;
+      LOWER_CATS.forEach(cat => {
+        html += `<tr><td>${cat.label}<br><small style="color:#9e9e9e">${cat.hint}</small></td>`;
+        players.forEach(p => {
+          const val = game.scores[p]?.[cat.key];
+          html += `<td>${inputCell(p, cat, val, myInGame && !complete)}</td>`;
+        });
+        html += '</tr>';
+      });
+
+      // Yahtzee bonus row
+      html += `<tr><td>Bonus Yahtzees<br><small style="color:#9e9e9e">×100 each</small></td>`;
+      players.forEach(p => {
+        const count = game.scores[p]?.yahtzeeBonuses || 0;
+        if (p === myName && myInGame && !complete) {
+          html += `<td>
+        <div style="display:flex;align-items:center;gap:4px;justify-content:center">
+          <button onclick="window._ybonus('${p}',-1)" style="border:none;background:#fce4ec;color:#c62828;border-radius:4px;padding:2px 7px;font-size:1rem;cursor:pointer">−</button>
+          <span>${count}</span>
+          <button onclick="window._ybonus('${p}',1)" style="border:none;background:#e8f5e9;color:#2e7d32;border-radius:4px;padding:2px 7px;font-size:1rem;cursor:pointer">+</button>
+        </div>
+      </td>`;
+        } else {
+          html += `<td>${count > 0 ? `<b>${count} × 100</b>` : '—'}</td>`;
+        }
+      });
+      html += '</tr>';
+
+      // Grand totals
+      html += `<tr class="grand-total"><td>GRAND TOTAL</td>`;
+      players.forEach(p => {
+        const { grand } = calcScores(game.scores[p]);
+        html += `<td><b>${grand}</b></td>`;
+      });
+      html += '</tr>';
+
+      html += '</tbody></table></div>';
+
+      // End game button
+      if (complete) {
+        html += `<div class="mt"><button class="btn btn-primary" onclick="window._endGame()">🏆 End Game & See Results</button></div>`;
+      } else {
+        const filled = players.flatMap(p =>
+          ALL_CATS.map(c => game.scores[p]?.[c.key])
+        ).filter(v => v !== null && v !== undefined).length;
+        const total = players.length * ALL_CATS.length;
+        html += `<div class="mt" style="text-align:center;color:#757575;font-size:.85rem">
+      ${filled}/${total} categories filled
+    </div>`;
+      }
+
+      document.getElementById('view-game').innerHTML = html;
+
+      // Wire up score inputs
+      document.querySelectorAll('.score-input[data-editable="true"]').forEach(input => {
+        input.addEventListener('change', async (e) => {
+          const cat = e.target.dataset.cat;
+          const player = e.target.dataset.player;
+          let val = parseInt(e.target.value, 10);
+
+          const catDef = ALL_CATS.find(c => c.key === cat);
+          if (catDef.fixed !== undefined) {
+            if (val !== 0 && val !== catDef.fixed) {
+              toast(`${catDef.label} must be ${catDef.fixed} or 0`);
+              e.target.value = '';
+              return;
+            }
+          } else if (isNaN(val) || val < 0 || val > catDef.max) {
+            if (!isNaN(val)) toast(`Max for ${catDef.label} is ${catDef.max}`);
+            e.target.value = '';
+            return;
+          }
+
+          if (isNaN(val)) val = null;
+          try {
+            await updateDoc(doc(db, 'rooms', roomCode, 'games', currentGameId), {
+              [`scores.${player}.${cat}`]: val
+            });
+          } catch (err) { toast('Save error: ' + err.message); }
+        });
+      });
+    }
+
+    function inputCell(player, cat, val, editable) {
+      if (editable && player === myName) {
+        const displayVal = val !== null && val !== undefined ? val : '';
+        const placeholder = cat.fixed !== undefined ? cat.fixed : '';
+        return `<input class="score-input" data-editable="true" data-cat="${cat.key}" data-player="${player}"
+      type="number" min="0" max="${cat.max || cat.fixed || 50}" value="${displayVal}" placeholder="${placeholder}" inputmode="numeric">`;
+      }
+      if (val !== null && val !== undefined) return `<span>${val}</span>`;
+      return `<span class="score-zero">—</span>`;
+    }
+
+    window._ybonus = async (player, delta) => {
+      const current = currentGame?.scores?.[player]?.yahtzeeBonuses || 0;
+      const next = Math.max(0, current + delta);
+      try {
+        await updateDoc(doc(db, 'rooms', roomCode, 'games', currentGameId), {
+          [`scores.${player}.yahtzeeBonuses`]: next
+        });
+      } catch (e) { toast('Error: ' + e.message); }
+    };
+
+    window._endGame = async () => {
+      if (!currentGame) return;
+      const players = currentGame.players;
+      const results = players.map(p => ({
+        name: p,
+        ...calcScores(currentGame.scores[p])
+      }));
+      results.sort((a, b) => b.grand - a.grand);
+      const winner = results[0];
+
+      // Show winner modal
+      document.getElementById('winner-name').textContent = winner.name;
+      document.getElementById('winner-score').textContent = `Score: ${winner.grand}`;
+      let detail = results.map(r => `${r.name}: ${r.grand}`).join('  •  ');
+      document.getElementById('winner-detail').textContent = detail;
+      document.getElementById('winner-modal').classList.add('show');
+
+      // Update Firestore stats & close game
+      try {
+        const batch = [];
+        for (const r of results) {
+          const statsRef = doc(db, 'rooms', roomCode, 'stats', r.name);
+          const statsSnap = await getDoc(statsRef);
+          if (statsSnap.exists()) {
+            batch.push(updateDoc(statsRef, {
+              gamesPlayed: increment(1),
+              totalScore: increment(r.grand),
+              wins: r.name === winner.name ? increment(1) : increment(0),
+              highScore: statsSnap.data().highScore > r.grand ? statsSnap.data().highScore : r.grand,
+            }));
+          } else {
+            batch.push(setDoc(statsRef, {
+              gamesPlayed: 1,
+              totalScore: r.grand,
+              wins: r.name === winner.name ? 1 : 0,
+              highScore: r.grand,
+            }));
+          }
+        }
+
+        // Archive game
+        batch.push(updateDoc(doc(db, 'rooms', roomCode, 'games', currentGameId), {
+          status: 'complete',
+          endedAt: serverTimestamp(),
+          winner: winner.name,
+        }));
+
+        // Clear active game
+        batch.push(updateDoc(doc(db, 'rooms', roomCode), { activeGameId: null }));
+
+        await Promise.all(batch);
+      } catch (e) { toast('Error saving results: ' + e.message); }
+    };
+
+    document.getElementById('winner-close-btn').addEventListener('click', () => {
+      document.getElementById('winner-modal').classList.remove('show');
+      showTab('leaderboard');
+    });
+
+    // ─── Leaderboard ──────────────────────────────────────────────────────────────
+    function renderLeaderboard() {
+      const statsRef = collection(db, 'rooms', roomCode, 'stats');
+      onSnapshot(statsRef, snap => {
+        const players = snap.docs.map(d => ({ name: d.id, ...d.data() }));
+        players.sort((a, b) => (b.wins - a.wins) || (b.totalScore - a.totalScore));
+
+        if (players.length === 0) {
+          document.getElementById('leaderboard-list').innerHTML =
+            '<div class="empty">No games played yet.</div>';
+          return;
+        }
+
+        const ranks = ['🥇', '🥈', '🥉'];
+        const rankClass = ['gold', 'silver', 'bronze'];
+        document.getElementById('leaderboard-list').innerHTML = players.map((p, i) => `
+      <div class="lb-row">
+        <div class="lb-rank ${rankClass[i] || ''}">${ranks[i] || (i + 1)}</div>
+        <div class="lb-name">${p.name}${p.name === myName ? ' <span class="badge">YOU</span>' : ''}</div>
+        <div class="lb-stats">
+          <div class="lb-wins">${p.wins} win${p.wins !== 1 ? 's' : ''}</div>
+          <div class="lb-detail">${p.gamesPlayed} game${p.gamesPlayed !== 1 ? 's' : ''} • Best: ${p.highScore || 0} • Avg: ${p.gamesPlayed ? Math.round(p.totalScore / p.gamesPlayed) : 0}</div>
+        </div>
+      </div>
+    `).join('');
+      });
+    }
+
+    // ─── Leave room ───────────────────────────────────────────────────────────────
+    document.getElementById('leave-btn').addEventListener('click', () => {
+      if (!confirm('Leave this room? You can rejoin anytime with the same code.')) return;
+      if (roomUnsub) roomUnsub();
+      if (gameUnsub) gameUnsub();
+      roomCode = myName = null;
+      currentGame = null;
+      currentGameId = null;
+      localStorage.removeItem('yahtzee_session');
+      document.getElementById('room-input').value = '';
+      document.getElementById('name-input').value = '';
+      showView('join');
+    });
+
+    // ─── Toast ────────────────────────────────────────────────────────────────────
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 3000);
+    }
+    window.toast = toast;
+
+  </script>
+
+  <!-- ══════════════════════════════════════════
+     HTML
+     ═════════════════════════════════════════ -->
+
+  <header>
+    <div>
+      <h1>🎲 Family Yahtzee</h1>
+      <div class="sub"></div>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" id="leave-btn" style="display:none">Leave</button>
+    </div>
+  </header>
+
+  <!-- Nav tabs (hidden until logged in) -->
+  <div class="nav-tabs" id="main-nav" style="display:none">
+    <div class="nav-tab active" data-tab="lobby" onclick="showTab('lobby')">Lobby</div>
+    <div class="nav-tab" data-tab="game" onclick="showTab('game')">Game</div>
+    <div class="nav-tab" data-tab="leaderboard" onclick="showTab('leaderboard')">Leaderboard</div>
+  </div>
+
+  <!-- ── JOIN ── -->
+  <div class="view active" id="view-join">
+    <div style="text-align:center;padding:24px 0 16px">
+      <div style="font-size:3.5rem">🎲</div>
+      <h2 style="font-size:1.4rem;margin-top:8px">Family Yahtzee</h2>
+      <p style="color:#757575;font-size:.9rem;margin-top:6px">Play together, track who wins.</p>
+    </div>
+    <div class="card">
+      <h2>Join or Create a Room</h2>
+      <label for="room-input">Family Room Code</label>
+      <input id="room-input" type="text" placeholder="e.g. SMITH" maxlength="12"
+        style="text-transform:uppercase;letter-spacing:.1em;font-weight:700;margin-bottom:14px">
+      <label for="name-input">Your Name</label>
+      <input id="name-input" type="text" placeholder="e.g. Dad" maxlength="20" style="margin-bottom:16px">
+      <button class="btn btn-primary" id="join-btn">Join / Create Room</button>
+    </div>
+    <div class="card" style="font-size:.85rem;color:#757575">
+      <b style="color:#424242">How it works</b><br><br>
+      Everyone in your family uses the same <b>Room Code</b>. The first person to enter it creates the room; everyone
+      else joins it. Scores and the leaderboard update in real time across all devices.
+    </div>
+  </div>
+
+  <!-- ── LOBBY ── -->
+  <div class="view" id="view-lobby">
+    <div class="card">
+      <h2>Players in Room</h2>
+      <div class="player-list" id="member-list"></div>
+      <p style="font-size:.8rem;color:#9e9e9e;margin-top:10px">Share your room code so others can join.</p>
+    </div>
+    <button class="btn btn-primary" id="new-game-btn">🎲 New Game</button>
+    <p id="join-game-note" style="text-align:center;color:#757575;margin-top:12px;font-size:.9rem"></p>
+  </div>
+
+  <!-- Player selection modal -->
+  <div id="player-select-modal"
+    style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;align-items:flex-end;justify-content:center">
+    <div
+      style="background:white;border-radius:16px 16px 0 0;width:100%;max-width:480px;padding:20px;max-height:80vh;overflow-y:auto">
+      <h3 style="margin-bottom:14px">Who's playing?</h3>
+      <div class="player-select-list" id="player-select-list"></div>
+      <div class="row mt" style="margin-top:16px">
+        <button class="btn btn-secondary" id="cancel-select-btn">Cancel</button>
+        <button class="btn btn-primary" id="start-game-btn">Start Game</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── GAME ── -->
+  <div class="view" id="view-game">
+    <div class="loading">Loading game…</div>
+  </div>
+
+  <!-- ── LEADERBOARD ── -->
+  <div class="view" id="view-leaderboard">
+    <div class="card" style="padding:0;overflow:hidden">
+      <div style="padding:14px 16px;border-bottom:1px solid var(--border)">
+        <h2 style="margin:0">🏆 All-Time Leaderboard</h2>
+      </div>
+      <div id="leaderboard-list">
+        <div class="loading">Loading…</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Winner modal -->
+  <div id="winner-modal">
+    <div class="winner-card">
+      <div class="winner-trophy">🏆</div>
+      <div class="winner-name" id="winner-name"></div>
+      <div class="winner-score" id="winner-score"></div>
+      <div class="winner-detail" id="winner-detail"></div>
+      <button class="btn btn-primary" id="winner-close-btn">See Leaderboard</button>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast"></div>
+
+  <script>
+    // showTab needs to be global for onclick attributes
+    function showTab(id) {
+      document.querySelectorAll('.nav-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === id));
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.getElementById('view-' + id)?.classList.add('active');
+      document.getElementById('leave-btn').style.display = 'block';
+    }
+  </script>
+
+</body>
+
+</html>
