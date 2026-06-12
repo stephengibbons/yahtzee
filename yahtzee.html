@@ -627,6 +627,14 @@
     let roomData = {};       // room document
     let currentGame = null;  // current game document
     let currentGameId = null;
+    let shownCompletionForGameId = null;
+
+    // ─── Helpers ──────────────────────────────────────────────────────────────────
+    function normalizeName(name) {
+      return name.trim().split(/\s+/)
+        .map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+        .join(' ');
+    }
 
     // ─── Boot ─────────────────────────────────────────────────────────────────────
     const saved = JSON.parse(localStorage.getItem('yahtzee_session') || '{}');
@@ -675,7 +683,7 @@
       try {
         await initFirebase();
         roomCode = code;
-        myName = name;
+        myName = normalizeName(name);
 
         const roomRef = doc(db, 'rooms', roomCode);
         const snap = await getDoc(roomRef);
@@ -752,6 +760,13 @@
       gameUnsub = onSnapshot(doc(db, 'rooms', roomCode, 'games', gameId), snap => {
         if (!snap.exists()) return;
         currentGame = snap.data();
+
+        // Show completion modal for ALL players when game ends
+        if (currentGame.status === 'complete' && shownCompletionForGameId !== gameId) {
+          shownCompletionForGameId = gameId;
+          showCompletionModal(currentGame);
+        }
+
         renderGame();
         // Auto-switch to game tab if a game is active
         const activeTab = document.querySelector('.nav-tab.active');
@@ -759,6 +774,62 @@
           showTab('game');
         }
       });
+    }
+
+    // ─── Sounds ───────────────────────────────────────────────────────────────────
+    function playWinnerSound() {
+      try {
+        const ctx = new AudioContext();
+        // Ascending fanfare: C E G C (major arpeggio)
+        [523, 659, 784, 1047].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          const t = ctx.currentTime + i * 0.15;
+          gain.gain.setValueAtTime(0.35, t);
+          gain.gain.exponentialRampToValueAtTime(0.01, t + 0.35);
+          osc.start(t); osc.stop(t + 0.35);
+        });
+      } catch(e) {}
+    }
+
+    function playLoserSound() {
+      try {
+        const ctx = new AudioContext();
+        // Descending sad tones: G F Eb D
+        [392, 349, 311, 294].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          const t = ctx.currentTime + i * 0.22;
+          gain.gain.setValueAtTime(0.25, t);
+          gain.gain.exponentialRampToValueAtTime(0.01, t + 0.45);
+          osc.start(t); osc.stop(t + 0.45);
+        });
+      } catch(e) {}
+    }
+
+    function showCompletionModal(game) {
+      const players = game.players || [];
+      const results = players.map(p => ({ name: p, ...calcScores(game.scores[p]) }));
+      results.sort((a, b) => b.grand - a.grand);
+      const winner = results[0];
+
+      document.getElementById('winner-name').textContent = winner.name;
+      document.getElementById('winner-score').textContent = `Score: ${winner.grand}`;
+      document.getElementById('winner-detail').textContent =
+        results.map(r => `${r.name}: ${r.grand}`).join('  •  ');
+      document.getElementById('winner-modal').classList.add('show');
+
+      if (myName === winner.name) {
+        playWinnerSound();
+      } else if (players.includes(myName)) {
+        playLoserSound();
+      }
     }
 
     // ─── Lobby ────────────────────────────────────────────────────────────────────
@@ -1037,22 +1108,12 @@
     window._endGame = async () => {
       if (!currentGame) return;
       const players = currentGame.players;
-      const results = players.map(p => ({
-        name: p,
-        ...calcScores(currentGame.scores[p])
-      }));
+      const results = players.map(p => ({ name: p, ...calcScores(currentGame.scores[p]) }));
       results.sort((a, b) => b.grand - a.grand);
       const winner = results[0];
 
-      // Show winner modal
-      document.getElementById('winner-name').textContent = winner.name;
-      document.getElementById('winner-score').textContent = `Score: ${winner.grand}`;
-      let detail = results.map(r => `${r.name}: ${r.grand}`).join('  •  ');
-      document.getElementById('winner-detail').textContent = detail;
-      document.getElementById('winner-modal').classList.add('show');
-
-      // Update Firestore stats & close game
       try {
+        // Save stats for all players
         const batch = [];
         for (const r of results) {
           const statsRef = doc(db, 'rooms', roomCode, 'stats', r.name);
@@ -1073,17 +1134,13 @@
             }));
           }
         }
-
-        // Archive game
+        // Mark game complete — snapshot listener will show modal for everyone
         batch.push(updateDoc(doc(db, 'rooms', roomCode, 'games', currentGameId), {
           status: 'complete',
           endedAt: serverTimestamp(),
           winner: winner.name,
         }));
-
-        // Clear active game
         batch.push(updateDoc(doc(db, 'rooms', roomCode), { activeGameId: null }));
-
         await Promise.all(batch);
       } catch (e) { toast('Error saving results: ' + e.message); }
     };
