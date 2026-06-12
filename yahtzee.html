@@ -745,11 +745,9 @@
         if (activeGameId && activeGameId !== currentGameId) {
           subscribeGame(activeGameId);
         } else if (!activeGameId && currentGameId) {
-          // Game ended
-          if (gameUnsub) gameUnsub();
-          currentGame = null;
-          currentGameId = null;
-          renderLobby();
+          // activeGameId cleared — but DON'T kill the game subscription yet.
+          // The game's own snapshot will fire with status:'complete' or 'abandoned',
+          // show the modal, then clean up. Killing it here would race the modal.
         }
       });
     }
@@ -761,10 +759,21 @@
         if (!snap.exists()) return;
         currentGame = snap.data();
 
-        // Show completion modal for ALL players when game ends
+        // Show completion modal for ALL players, then clean up
         if (currentGame.status === 'complete' && shownCompletionForGameId !== gameId) {
           shownCompletionForGameId = gameId;
           showCompletionModal(currentGame);
+          setTimeout(() => {
+            if (gameUnsub) { gameUnsub(); gameUnsub = null; }
+            currentGame = null; currentGameId = null;
+          }, 500);
+          return;
+        }
+        if (currentGame.status === 'abandoned') {
+          if (gameUnsub) { gameUnsub(); gameUnsub = null; }
+          currentGame = null; currentGameId = null;
+          renderGame();
+          return;
         }
 
         renderGame();
@@ -1060,15 +1069,37 @@
 
     function inputCell(cat, val, editable) {
       if (editable) {
+        if (cat.fixed !== undefined) {
+          const isYes = val === cat.fixed;
+          const isNo  = val === 0;
+          const btnBase = 'border:none;border-radius:6px;padding:6px 12px;font-size:.82rem;font-weight:700;cursor:pointer;';
+          return `<div style="display:flex;gap:5px;justify-content:center">
+            <button onclick="window._setFixed('${cat.key}',${cat.fixed})"
+              style="${btnBase}background:${isYes ? '#2e7d32' : '#e8f5e9'};color:${isYes ? 'white' : '#2e7d32'}">
+              ✓ ${cat.fixed}
+            </button>
+            <button onclick="window._setFixed('${cat.key}',0)"
+              style="${btnBase}background:${isNo ? '#c62828' : '#fce4ec'};color:${isNo ? 'white' : '#c62828'}">
+              ✗ 0
+            </button>
+          </div>`;
+        }
         const displayVal = val !== null && val !== undefined ? val : '';
-        const placeholder = cat.fixed !== undefined ? cat.fixed : '';
         return `<input class="score-input" data-editable="true" data-cat="${cat.key}"
-          type="number" min="0" max="${cat.max || cat.fixed || 50}" value="${displayVal}"
-          placeholder="${placeholder}" inputmode="numeric">`;
+          type="number" min="0" max="${cat.max || 30}" value="${displayVal}"
+          placeholder="" inputmode="numeric">`;
       }
       if (val !== null && val !== undefined) return `<span>${val}</span>`;
       return `<span class="score-zero">—</span>`;
     }
+
+    window._setFixed = async (catKey, value) => {
+      try {
+        await updateDoc(doc(db, 'rooms', roomCode, 'games', currentGameId), {
+          [`scores.${myName}.${catKey}`]: value
+        });
+      } catch (e) { toast('Error: ' + e.message); }
+    };
 
     window._ybonus = async (delta) => {
       const current = currentGame?.scores?.[myName]?.yahtzeeBonuses || 0;
